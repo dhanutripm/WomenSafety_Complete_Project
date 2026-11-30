@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "SafeHer",
+    "slug": "safeher-women-safety",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.safeher.womensafety",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.safeher.womensafety",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "SafeHer uses your location to share your position during an emergency."
+      }
+    },
+    "plugins": [
+      "expo-status-bar"
+    ]
+  }
+}
