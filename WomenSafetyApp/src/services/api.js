@@ -2,8 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Your Mac's current IP address
-const API_BASE_URL = 'http://10.178.108.199:5000/api';
-
+const API_BASE_URL = 'http://172.16.12.99:5000/api';
 export async function apiRequest(
   path,
   method = 'GET',

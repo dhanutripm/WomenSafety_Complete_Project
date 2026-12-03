@@ -1,0 +1,63 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Emergency Escalation System</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <h1>Intelligent Emergency Escalation System</h1>
+        <p>Independent Development Module</p>
+    </header>
+
+    <main>
+        <section class="status-card">
+            <h2>System Status</h2>
+
+            <p id="backendStatus">Checking backend...</p>
+
+            <p id="databaseStatus">Checking database...</p>
+
+            <button onclick="checkSystem()">
+                Check System
+            </button>
+        </section>
+        <section class="status-card">
+            <h2>Emergency Test</h2>
+
+            <p>Trigger a simulated emergency event.</p>
+
+            <button id="sosButton" class="sos-button">
+                TEST SOS
+            </button>
+
+            <p id="emergencyResult"></p>
+        </section>
+
+        <section class="info-card">
+            <h2>Module Overview</h2>
+
+            <p>
+                This module will manage emergency alerts,
+                contact acknowledgments, retry attempts,
+                and intelligent escalation.
+            </p>
+
+            <p class="notice">
+                Development dashboard only.
+                No real emergency alert is sent.
+            </p>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+
+</body>
+</html>

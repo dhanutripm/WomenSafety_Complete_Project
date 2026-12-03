@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SafeHer - Real Call</title>
+<style>
+*{box-sizing:border-box;font-family:Arial}
+body{margin:0;background:#fff5f5;padding:16px}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:16px;box-shadow:0 2px 10px #0001}
+input,select{width:100%;padding:12px;margin:6px 0;border:1px solid #ddd;border-radius:10px}
+button{padding:12px;border:0;border-radius:10px;font-weight:700;cursor:pointer}
+.red{background:#e11d48;color:#fff;width:100%;font-size:20px;padding:18px}
+.green{background:#16a34a;color:#fff}
+.grey{background:#eee}
+.orange{background:#ff9800;color:#fff;width:100%;margin-top:8px}
+.callnow{background:#16a34a;color:#fff;width:100%;padding:18px;font-size:18px;margin-top:8px}
+.pill{display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;background:#fee2e2}
+.contact{border:1px solid #eee;border-radius:12px;padding:12px;margin:8px 0}
+</style>
+</head>
+<body>
+<h2 style="text-align:center">🛡️ SafeHer - REAL CALL</h2>
+
+<div class="card"><h3>➕ Add Contact</h3>
+<input id="cName" placeholder="Name">
+<input id="cPhone" placeholder="+919999999999">
+<input id="cRel" placeholder="Sister / Mother">
+<select id="cPriority"><option value="1">Priority 1</option><option value="2">Priority 2</option><option value="3">Priority 3</option></select>
+<button id="saveBtn" onclick="addContact()" style="background:#2563eb;color:#fff;width:100%">Save Contact</button>
+<div id="contacts"></div></div>
+
+<div class="card"><h3>🚨 SOS</h3>
+<p>Status: <b id="status">No SOS</b></p>
+<p>Event: <b id="eidShow">-</b></p>
+<p>Location: <span id="locShow">-</span></p>
+<div style="background:white; padding:15px; border-radius:12px; margin:10px;">
+  <h3>🚨 Emergency Contacts</h3>
+  <input id="contactName" placeholder="Name - ex: Dhanutri" style="width:100%; padding:10px; margin:5px 0; border-radius:8px; border:1px solid #ddd;">
+  <input id="contactPhone" placeholder="Phone - ex: 9876543210" style="width:100%; padding:10px; margin:5px 0; border-radius:8px; border:1px solid #ddd;">
+  <button onclick="addContact()" style="width:100%; padding:12px; background:#4CAF50; color:white; border:none; border-radius:8px;">+ Add Contact</button>
+  <div id="contactList" style="margin-top:10px;"></div>
+</div>
+<button class="red" onclick="triggerSOS()">🚨 TRIGGER SOS - REAL CALL</button>
+<button id="callNowBtn" onclick="startCallAfterSMS()" class="callnow" style="display:none">✅ I Sent SMS - CALL NOW →</button>
+<button class="orange" onclick="testCallNow()">📞 TEST CALL NOW - Direct Call Only</button>
+<div style="display:flex;gap:8px;margin-top:8px">
+<button class="grey" onclick="cancelSOS()" style="flex:1">Cancel</button>
+<button class="green" onclick="resolveSOS()" style="flex:1">Help Reached</button>
+</div>
+<p style="font-size:12px">1. Tap SOS -> SMS opens -> Tap SEND<br>2. Tap BACK to come to Chrome<br>3. Tap GREEN button -> Dialer opens -> Tap CALL</p></div>
+
+<div class="card"><h3>📞 Call Log</h3>
+<div id="log" style="background:#f8fafc;padding:10px;border-radius:10px;font-size:13px;white-space:pre-wrap">-</div></div>
+
+<div class="card"><h3>📱 Contact Action (Demo)</h3>
+<input id="demoEid" placeholder="Event ID">
+<input id="demoCid" placeholder="Contact ID">
+<div style="display:flex;gap:8px">
+<button class="green" onclick="act('acknowledge')" style="flex:1">I Am Responding</button>
+<button onclick="act('decline')" style="flex:1;background:#f97316;color:#fff">Cannot Help</button>
+</div></div>
+
+<script>
+const API="http://10.169.67.199:8000";
+let eid=""; let contacts=[]; let callIndex=0; let callTimer=null; let editingId=null;
+
+function log(t){ document.getElementById("log").textContent+= "\n"+new Date().toLocaleTimeString()+" - "+t; }
+
+async function loadContacts(){
+  try{
+    contacts = await (await fetch(`${API}/api/contacts/?user_id=1`)).json();
+    document.getElementById("contacts").innerHTML = contacts.map(c=>`
+      <div class="contact">
+        <b>${c.name}</b> <span class="pill">P${c.priority}</span><br>
+        📞 ${c.phone}<br><small>ID: ${c.id} | ${c.relationship}</small><br>
+        <button onclick="startEdit(${c.id})" style="background:#f59e0b;color:#fff;padding:6px 10px;margin-top:6px">✏️ Edit</button>
+        <button onclick="deleteContact(${c.id})" style="background:#e11d48;color:#fff;padding:6px 10px;margin-top:6px">🗑️ Delete</button>
+      </div>`).join("") || "No contacts";
+  }catch(e){ document.getElementById("contacts").innerHTML="Failed to load - check backend is running"; }
+}
+
+async function addContact(){
+  let b={user_id:"1",name:document.getElementById("cName").value,phone:document.getElementById("cPhone").value,relationship:document.getElementById("cRel").value||"Family",priority:parseInt(document.getElementById("cPriority").value)};
+  if(!b.name||!b.phone) return alert("Name + Phone needed");
+  if(editingId){
+    let r = await fetch(`${API}/api/contacts/${editingId}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+    if(!r.ok) return alert("Update failed - did you add PUT endpoint in contact_routes.py?");
+    editingId=null;
+    document.getElementById("saveBtn").textContent="Save Contact";
+  } else {
+    await fetch(`${API}/api/contacts/`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+  }
+  document.getElementById("cName").value=""; document.getElementById("cPhone").value=""; document.getElementById("cRel").value="";
+  loadContacts();
+}
+
+function startEdit(id){
+  let c = contacts.find(x=>x.id===id);
+  if(!c) return;
+  editingId=id;
+  document.getElementById("cName").value=c.name;
+  document.getElementById("cPhone").value=c.phone;
+  document.getElementById("cRel").value=c.relationship;
+  document.getElementById("cPriority").value=c.priority;
+  document.getElementById("saveBtn").textContent="Update Contact ✅";
+  window.scrollTo(0,0);
+}
+
+async function deleteContact(id){
+  if(!confirm("Delete this contact?")) return;
+  let r = await fetch(`${API}/api/contacts/${id}`,{method:"DELETE"});
+  if(!r.ok) return alert("Delete failed - did you add DELETE endpoint in contact_routes.py and restart backend?");
+  loadContacts();
+}
+
+async function getLocation(){
+  try{
+    let pos = await new Promise((res,rej)=>{ 
+      navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true, timeout:8000, maximumAge:0}); 
+    });
+    log("REAL GPS: "+pos.coords.latitude+","+pos.coords.longitude);
+    return {lat:pos.coords.latitude, lng:pos.coords.longitude, src:"GPS"};
+  }catch(e){ log("GPS blocked (http), trying IP location..."); }
+  let providers = [
+    "https://ipapi.co/json/",
+    "http://ip-api.com/json/",
+    "https://ipinfo.io/json"
+  ];
+  for(let url of providers){
+    try{
+      let r = await fetch(url);
+      let j = await r.json();
+      let la = j.latitude || j.lat;
+      let ln = j.longitude || j.lon;
+      if(j.loc && !la){ la = parseFloat(j.loc.split(",")[0]); ln = parseFloat(j.loc.split(",")[1]); }
+      if(la && ln){
+        log("IP Location: "+la+","+ln+" - "+(j.city||""));
+        return {lat:la, lng:ln, src:"IP"};
+      }
+    }catch(e){ continue; }
+  }
+  log("All IP blocked, using Fallback");
+  return {lat:12.9716, lng:77.5946, src:"Fallback"};
+}
+
+function makeRealCall(phone){
+  let a = document.createElement("a");
+  a.href = "tel:"+phone;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>a.remove(), 1000);
+}
+
+function testCallNow(){
+  if(!contacts.length){ alert("Add contact first"); return; }
+  let c=[...contacts].sort((a,b)=>a.priority-b.priority)[0];
+  log("TEST CALL to "+c.name+" "+c.phone);
+  alert("Calling "+c.name+" - Tap CALL in dialer");
+  makeRealCall(c.phone);
+}
+
+async function triggerSOS(){
+  document.getElementById("status").textContent="Getting location...";
+  let loc = await getLocation();
+  let lat=loc.lat, lng=loc.lng;
+  document.getElementById("locShow").textContent=lat+","+lng+" ("+loc.src+")";
+  let r=await fetch(`${API}/api/emergencies/`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:"1",event_type:"SOS",latitude:lat,longitude:lng})});
+  let d=await r.json(); eid=d.event_id;
+  document.getElementById("eidShow").textContent=eid;
+  document.getElementById("demoEid").value=eid;
+  document.getElementById("status").textContent="SOS ACTIVE";
+  let msg=`EMERGENCY! I need help! My location: https://maps.google.com/?q=${lat},${lng} Event:${eid}`;
+  let sorted = [...contacts].sort((a,b)=>a.priority-b.priority);
+  if(!sorted.length){ alert("No contacts! Add contact first"); return; }
+  let first = sorted[0];
+  log("Opening SMS to "+first.name+" - TAP SEND, THEN TAP BACK");
+  document.getElementById("callNowBtn").style.display="block";
+  window.open(`sms:${first.phone}?body=${encodeURIComponent(msg)}`,"_blank");
+}
+
+function startCallAfterSMS(){
+  document.getElementById("callNowBtn").style.display="none";
+  callIndex=0;
+  startRealCall();
+}
+
+function startRealCall(){
+  if(callIndex>=contacts.length){ document.getElementById("status").textContent="All contacts called, no answer"; return; }
+  let c=[...contacts].sort((a,b)=>a.priority-b.priority)[callIndex];
+  document.getElementById("status").textContent=`CALLING ${c.name} (${c.phone}) - Tap CALL to confirm`;
+  log(`REAL CALL to ${c.name} ${c.phone} - Dialer opening NOW`);
+  makeRealCall(c.phone);
+  callTimer=setTimeout(()=>{
+    callIndex++;
+    fetch(`${API}/api/emergencies/${eid}`).then(r=>r.json()).then(ev=>{
+      if(ev.status=="RESPONDING"||ev.status=="RESOLVED"||ev.status=="CANCELLED"){ document.getElementById("status").textContent="Stopped - "+ev.status; return; }
+      log("No answer from "+c.name+", calling next");
+      startRealCall();
+    });
+  },30000);
+}
+
+async function cancelSOS(){ if(!eid) return alert("Trigger first"); clearTimeout(callTimer); await fetch(`${API}/api/emergencies/${eid}/cancel`,{method:"POST"}); document.getElementById("status").textContent="Cancelled"; }
+async function resolveSOS(){ if(!eid) return alert("Trigger first"); clearTimeout(callTimer); await fetch(`${API}/api/emergencies/${eid}/resolve`,{method:"POST"}); document.getElementById("status").textContent="Resolved"; }
+async function act(a){ let e=document.getElementById("demoEid").value||eid; let cid=document.getElementById("demoCid").value; await fetch(`${API}/api/emergencies/${e}/${a}?contact_id=${cid}`,{method:"POST"}); alert("Done"); }
+
+loadContacts();
+</script>
+</body>
+</html>

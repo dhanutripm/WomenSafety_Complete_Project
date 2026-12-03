@@ -1,0 +1,13 @@
+<!DOCTYPE html><html><body>
+<h1>Emergency Contact Dashboard</h1>
+Event ID: <input id="eid"><br>Your Contact ID: <input id="cid" value="1"><br>
+<button onclick="load()">Load Alert</button><p id="info"></p>
+<button onclick="act('acknowledge')" style="background:green;color:white">I am responding</button>
+<button onclick="act('decline')" style="background:orange">I cannot help</button>
+<button onclick="act('resolve')" style="background:blue;color:white">Help has reached</button>
+<p id="msg"></p>
+<script>
+const API="http://127.0.0.1:8000";
+async function load(){ const id=document.getElementById("eid").value; const d=await (await fetch(`${API}/api/emergencies/${id}`)).json(); document.getElementById("info").innerHTML=`${d.event_type} - ${d.status}<br>Loc: <a href="https://maps.google.com/?q=${d.latitude},${d.longitude}" target="_blank">Open Map</a>`; }
+async function act(a){ const eid=document.getElementById("eid").value; const cid=document.getElementById("cid").value; const url=a==="resolve"?`${API}/api/emergencies/${eid}/resolve`:`${API}/api/emergencies/${eid}/${a}?contact_id=${cid}`; const d=await (await fetch(url,{method:"POST"})).json(); document.getElementById("msg").textContent=d.message; }
+</script></body></html>

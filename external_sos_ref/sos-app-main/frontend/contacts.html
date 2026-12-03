@@ -1,0 +1,41 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emergency Contacts</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="navbar">
+    <a href="dashboard.html">Dashboard</a>
+    <a href="contacts.html">Emergency Contacts</a>
+    <a href="history.html">Emergency History</a>
+</nav>
+<div class="dashboard-container">
+    <h1>Emergency Contacts</h1>
+
+    <div class="dashboard-card">
+        <form id="contactForm">
+            <input id="contactName" type="text"
+                placeholder="Contact Name" required>
+
+            <input id="contactPhone" type="tel"
+                placeholder="Phone Number" required>
+
+            <button type="submit">Add Contact</button>
+        </form>
+
+        <h2>Saved Contacts</h2>
+        <div id="contactList"></div>
+
+        <p id="contactMessage" aria-live="polite"></p>
+    </div>
+
+    <a href="dashboard.html">Back to Dashboard</a>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
