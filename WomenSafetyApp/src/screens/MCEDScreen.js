@@ -11,12 +11,42 @@ import {
 
 import { useAutoEmergencySensors } from '../services/useAutoEmergencySensors';
 import { triggerAutomaticSOS } from '../services/emergencyResponse';
+import { notifyEmergencyContacts } from '../services/notifications';
 
 export default function MCEDScreen() {
   const [autoMonitoring, setAutoMonitoring] = useState(true);
   const [statusText, setStatusText] = useState(
     'Enable motion sensors to start automatic monitoring.'
   );
+  const [smsDetails, setSmsDetails] = useState(null);
+  const [smsOpening, setSmsOpening] = useState(false);
+
+  const handleSendSMS = async () => {
+    if (!smsDetails || smsOpening) return;
+
+    try {
+      setSmsOpening(true);
+      setStatusText('Preparing emergency SMS...');
+
+      const result = await notifyEmergencyContacts(smsDetails);
+
+      if (result.opened) {
+        setStatusText(
+          `SMS composer opened for ${result.recipientCount} contact(s). Please review and tap Send.`
+        );
+      } else {
+        setStatusText(
+          `Could not open SMS composer: ${result.reason || 'Unknown error'}`
+        );
+      }
+    } catch (error) {
+      setStatusText(
+        `SMS Error: ${error?.message || String(error)}`
+      );
+    } finally {
+      setSmsOpening(false);
+    }
+  };
 
   const { requestSensorPermission } = useAutoEmergencySensors({
     enabled: autoMonitoring,
@@ -31,11 +61,14 @@ export default function MCEDScreen() {
       gyro,
     }) => {
       try {
+        setSmsDetails(null);
+
         const res = await triggerAutomaticSOS({
           latitude,
           longitude,
           mapsUrl,
-          message: 'EMERGENCY ALERT! Sudden motion/impact followed by stillness detected.',
+          message:
+            'EMERGENCY ALERT! Sudden motion/impact followed by stillness detected.',
           activity: 'MOTION_IMPACT_STILLNESS',
           riskScore: 0.95,
           reasons: [
@@ -45,24 +78,30 @@ export default function MCEDScreen() {
           ],
         });
 
+        setSmsDetails(res.smsDetails);
+
         setStatusText(
           `Automatic SOS event recorded. Event ID: ${
             res?.eventId || 'Recorded'
-          } | Location: ${res?.mapsUrl || 'Unavailable'}`
+          }. Tap Send Emergency SMS to notify your contacts.`
         );
       } catch (error) {
-        setStatusText(`SOS Error: ${error?.message || String(error)}`);
+        setStatusText(
+          `SOS Error: ${error?.message || String(error)}`
+        );
       }
     },
   });
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Automatic Motion & Fall Detection</Text>
+      <Text style={styles.title}>
+        Automatic Motion & Fall Detection
+      </Text>
 
       <Text style={styles.description}>
-        SafeHer uses your phone's motion sensors to look for a possible impact
-        followed by stillness.
+        SafeHer uses your phone's motion sensors to look for a possible
+        impact followed by stillness.
       </Text>
 
       <View style={styles.permissionBox}>
@@ -82,9 +121,37 @@ export default function MCEDScreen() {
       </View>
 
       <View style={styles.statusBox}>
-        <Text style={styles.statusTitle}>Monitoring status</Text>
-        <Text style={styles.status}>{statusText}</Text>
+        <Text style={styles.statusTitle}>
+          Monitoring status
+        </Text>
+        <Text style={styles.status}>
+          {statusText}
+        </Text>
       </View>
+
+      {smsDetails && (
+        <View style={styles.smsBox}>
+          <Text style={styles.smsTitle}>
+            Emergency SMS ready
+          </Text>
+
+          <Text style={styles.smsDescription}>
+            Your SOS event has been recorded. Open your SMS app to
+            review and send the alert to your emergency contacts.
+          </Text>
+
+          <Button
+            title={
+              smsOpening
+                ? 'Opening SMS...'
+                : 'Send Emergency SMS'
+            }
+            onPress={handleSendSMS}
+            disabled={smsOpening}
+            color="#DC2626"
+          />
+        </View>
+      )}
 
       <Text style={styles.note}>
         {Platform.OS === 'web'
@@ -145,6 +212,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#1E293B',
     lineHeight: 21,
+  },
+  smsBox: {
+    padding: 16,
+    marginTop: 18,
+    borderRadius: 10,
+    backgroundColor: '#FEF2F2',
+  },
+  smsTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#991B1B',
+    marginBottom: 8,
+  },
+  smsDescription: {
+    fontSize: 14,
+    color: '#7F1D1D',
+    lineHeight: 21,
+    marginBottom: 14,
   },
   note: {
     fontSize: 12,

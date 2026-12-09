@@ -1,7 +1,7 @@
+
 import * as Location from 'expo-location';
 import { apiRequest } from './api';
 import { startEventEscalation } from './escalationApi';
-import { notifyEmergencyContacts } from './notifications';
 
 export function buildGoogleMapsUrl(coords) {
   if (
@@ -28,12 +28,12 @@ export async function getBestLocation(existingLocation = null) {
 
   try {
     const permission = await Location.requestForegroundPermissionsAsync();
-    if (permission.status !== 'granted') {
-      return null;
-    }
+    if (permission.status !== 'granted') return null;
+
     const pos = await Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.High,
     });
+
     return {
       latitude: pos.coords.latitude,
       longitude: pos.coords.longitude,
@@ -44,7 +44,7 @@ export async function getBestLocation(existingLocation = null) {
 }
 
 export async function createSOSEvent({
-  triggerType = 'MANUAL', // 'MANUAL' | 'AUTO_DETECTION'
+  triggerType = 'MANUAL',
   message = 'Emergency SOS alert',
   location = null,
   riskScore = null,
@@ -54,8 +54,11 @@ export async function createSOSEvent({
 }) {
   const coords = await getBestLocation(location);
   const mapsUrl = buildGoogleMapsUrl(coords);
+
   const shouldAutoSend =
-    typeof autoSend === 'boolean' ? autoSend : triggerType === 'AUTO_DETECTION';
+    typeof autoSend === 'boolean'
+      ? autoSend
+      : triggerType === 'AUTO_DETECTION';
 
   const fullMessage = mapsUrl
     ? `${message} | Live Location: ${mapsUrl}`
@@ -66,56 +69,32 @@ export async function createSOSEvent({
     triggerType,
     location: coords,
     ...(mapsUrl ? { mapsUrl } : {}),
-    autoDispatch: shouldAutoSend,
+    autoDispatch: false,
     ...(typeof riskScore === 'number' ? { riskScore } : {}),
     ...(activity ? { activity } : {}),
     ...(Array.isArray(reasons) && reasons.length > 0 ? { reasons } : {}),
     timestamp: new Date().toISOString(),
   };
 
-  // 1. Record SOS event on backend
   const eventResponse = await apiRequest('/sos', 'POST', payload);
-  const eventId = eventResponse?.eventId || eventResponse?.event?._id || eventResponse?._id;
 
-  // 2. Start backend escalation flow (SMS log + 30s-per-contact escalation)
+  const eventId =
+    eventResponse?.eventId ||
+    eventResponse?.event?._id ||
+    eventResponse?._id;
+
   let escalationResult = { started: false };
-  if (eventId) {
+
+  // Keep existing escalation for manual SOS only.
+  if (eventId && !shouldAutoSend) {
     try {
       const data = await startEventEscalation(eventId);
       escalationResult = { started: true, eventId, data };
     } catch (err) {
-      escalationResult = { started: false, eventId, reason: err.message };
-    }
-  }
-
-  // 3. Only open manual SMS composer if not running in automatic dispatch mode
-  let notificationResult = {
-    sent: shouldAutoSend,
-    mode: shouldAutoSend ? 'AUTO_BACKEND_ESCALATION' : 'MANUAL_COMPOSER',
-    reason: shouldAutoSend ? 'DISPATCHED_AUTOMATICALLY' : 'PENDING',
-    recipientCount: 0,
-  };
-
-  if (!shouldAutoSend) {
-    try {
-      const composerRes = await notifyEmergencyContacts({
-        triggerType,
-        message: fullMessage,
-        location: coords,
-        mapsUrl,
-        riskScore,
-        activity,
-      });
-      notificationResult = {
-        ...composerRes,
-        mode: 'MANUAL_COMPOSER',
-      };
-    } catch (err) {
-      notificationResult = {
-        sent: false,
-        mode: 'MANUAL_COMPOSER',
+      escalationResult = {
+        started: false,
+        eventId,
         reason: err.message,
-        recipientCount: 0,
       };
     }
   }
@@ -125,7 +104,23 @@ export async function createSOSEvent({
     mapsUrl,
     event: eventResponse,
     escalation: escalationResult,
-    notification: notificationResult,
+    notification: {
+      sent: false,
+      opened: false,
+      mode: 'MANUAL_COMPOSER',
+      reason: shouldAutoSend
+        ? 'WAITING_FOR_USER_TO_OPEN_SMS'
+        : 'EXISTING_MANUAL_FLOW',
+      recipientCount: 0,
+    },
+    smsDetails: {
+      triggerType,
+      message,
+      location: coords,
+      mapsUrl,
+      riskScore,
+      activity,
+    },
   };
 }
 
@@ -136,7 +131,9 @@ export async function triggerAutomaticSOS({
   message = 'EMERGENCY ALERT! Sudden motion/impact detected.',
   activity = 'MOTION_IMPACT_STILLNESS',
   riskScore = 0.95,
-  reasons = ['Accelerometer spike + gyroscope rotation followed by stillness'],
+  reasons = [
+    'Accelerometer spike + gyroscope rotation followed by stillness',
+  ],
 }) {
   const resolvedLocation =
     typeof latitude === 'number' && typeof longitude === 'number'
@@ -146,7 +143,7 @@ export async function triggerAutomaticSOS({
   return createSOSEvent({
     triggerType: 'AUTO_DETECTION',
     message,
-    location: resolvedLocation || (mapsUrl ? undefined : null),
+    location: resolvedLocation,
     riskScore,
     activity,
     reasons,
