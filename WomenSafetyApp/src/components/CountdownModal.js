@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { Modal, View, Text, StyleSheet, Vibration } from 'react-native';
 import Button from './Button';
@@ -7,7 +8,7 @@ export default function CountdownModal({
   visible,
   seconds = 10,
   title = 'Emergency Alert',
-  subtitle = 'An emergency SOS will be sent when the timer reaches zero.',
+  subtitle = 'Review the countdown and confirm when you need emergency assistance.',
   details = [],
   sending = false,
   onCancel,
@@ -30,6 +31,7 @@ export default function CountdownModal({
           clearInterval(interval);
           return 0;
         }
+
         Vibration.vibrate(150);
         return prev - 1;
       });
@@ -41,26 +43,35 @@ export default function CountdownModal({
     };
   }, [visible, seconds]);
 
-  useEffect(() => {
-    if (visible && remaining === 0 && !sending) {
-      onConfirm && onConfirm();
-    }
-  }, [visible, remaining, sending, onConfirm]);
-
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onCancel}
+    >
       <View style={styles.backdrop}>
         <View style={styles.box}>
           <Text style={styles.badge}>EMERGENCY COUNTDOWN</Text>
+
           <Text style={styles.title}>{title}</Text>
+
           <Text style={styles.subtitle}>{subtitle}</Text>
 
           <Text style={styles.timer}>{remaining}s</Text>
 
+          {remaining === 0 && (
+            <Text style={styles.ready}>
+              Countdown complete. Tap Send SOS Now to confirm.
+            </Text>
+          )}
+
           {details.length > 0 && (
             <View style={styles.detailsBox}>
               {details.map((item, idx) => (
-                <Text key={idx} style={styles.detailText}>• {item}</Text>
+                <Text key={idx} style={styles.detailText}>
+                  • {item}
+                </Text>
               ))}
             </View>
           )}
@@ -72,7 +83,9 @@ export default function CountdownModal({
               busy={sending}
               onPress={() => !sending && onConfirm && onConfirm()}
             />
+
             <View style={{ height: 10 }} />
+
             <Button
               title="Cancel (I'm Safe)"
               outline
@@ -122,6 +135,13 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     textAlign: 'center',
     marginVertical: 16,
+  },
+  ready: {
+    color: colors.red,
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 12,
   },
   detailsBox: {
     backgroundColor: colors.pale,

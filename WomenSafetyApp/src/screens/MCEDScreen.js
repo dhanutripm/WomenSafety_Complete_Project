@@ -7,32 +7,37 @@ import {
   StyleSheet,
   Button,
   Platform,
+  Alert,
 } from 'react-native';
 
 import { useAutoEmergencySensors } from '../services/useAutoEmergencySensors';
-import { triggerAutomaticSOS } from '../services/emergencyResponse';
-import { notifyEmergencyContacts } from '../services/notifications';
+
+import {
+  triggerAutomaticSOS,
+  prepareEmergencySMS,
+  openPreparedEmergencySMS,
+} from '../services/emergencyResponse';
 
 export default function MCEDScreen() {
   const [autoMonitoring, setAutoMonitoring] = useState(true);
   const [statusText, setStatusText] = useState(
     'Enable motion sensors to start automatic monitoring.'
   );
-  const [smsDetails, setSmsDetails] = useState(null);
+  const [preparedSMS, setPreparedSMS] = useState(null);
   const [smsOpening, setSmsOpening] = useState(false);
 
   const handleSendSMS = async () => {
-    if (!smsDetails || smsOpening) return;
+    if (!preparedSMS || smsOpening) return;
 
     try {
       setSmsOpening(true);
-      setStatusText('Preparing emergency SMS...');
+      setStatusText('Opening emergency SMS composer...');
 
-      const result = await notifyEmergencyContacts(smsDetails);
+      const result = await openPreparedEmergencySMS(preparedSMS);
 
       if (result.opened) {
         setStatusText(
-          `SMS composer opened for ${result.recipientCount} contact(s). Please review and tap Send.`
+          `SMS composer opened for ${result.recipientCount} contact(s). Review the message and tap Send.`
         );
       } else {
         setStatusText(
@@ -56,17 +61,17 @@ export default function MCEDScreen() {
     onEmergencyDetected: async ({
       latitude,
       longitude,
-      mapsUrl,
       magnitude,
       gyro,
     }) => {
       try {
-        setSmsDetails(null);
+        setPreparedSMS(null);
+
+        setStatusText('Possible emergency detected. Recording SOS...');
 
         const res = await triggerAutomaticSOS({
           latitude,
           longitude,
-          mapsUrl,
           message:
             'EMERGENCY ALERT! Sudden motion/impact followed by stillness detected.',
           activity: 'MOTION_IMPACT_STILLNESS',
@@ -78,13 +83,21 @@ export default function MCEDScreen() {
           ],
         });
 
-        setSmsDetails(res.smsDetails);
+        const prepared = await prepareEmergencySMS(res.smsDetails);
+
+        setPreparedSMS(prepared);
 
         setStatusText(
           `Automatic SOS event recorded. Event ID: ${
             res?.eventId || 'Recorded'
-          }. Tap Send Emergency SMS to notify your contacts.`
+          }. Emergency SMS is ready.`
         );
+
+        if (prepared.recipientCount === 0) {
+          setStatusText(
+            'SOS recorded, but no emergency contacts were found. Please add emergency contacts.'
+          );
+        }
       } catch (error) {
         setStatusText(
           `SOS Error: ${error?.message || String(error)}`
@@ -124,20 +137,22 @@ export default function MCEDScreen() {
         <Text style={styles.statusTitle}>
           Monitoring status
         </Text>
+
         <Text style={styles.status}>
           {statusText}
         </Text>
       </View>
 
-      {smsDetails && (
+      {preparedSMS && preparedSMS.recipientCount > 0 && (
         <View style={styles.smsBox}>
           <Text style={styles.smsTitle}>
             Emergency SMS ready
           </Text>
 
           <Text style={styles.smsDescription}>
-            Your SOS event has been recorded. Open your SMS app to
-            review and send the alert to your emergency contacts.
+            Your SOS event and location have been recorded. Tap below
+            to open your messaging app with your emergency contacts
+            and alert message.
           </Text>
 
           <Button
@@ -155,8 +170,8 @@ export default function MCEDScreen() {
 
       <Text style={styles.note}>
         {Platform.OS === 'web'
-          ? 'Keep this page open while monitoring. Browser sensor access and background monitoring depend on your phone and browser.'
-          : 'Keep the app open while monitoring.'}
+          ? 'Keep this page open while monitoring. Android Chrome may require you to tap Send Emergency SMS before opening the messaging app.'
+          : 'Keep the app open while monitoring. Review the SMS and tap Send to notify your contacts.'}
       </Text>
     </View>
   );

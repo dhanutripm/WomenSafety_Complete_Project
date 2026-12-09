@@ -2,6 +2,12 @@
 import * as Location from 'expo-location';
 import { apiRequest } from './api';
 import { startEventEscalation } from './escalationApi';
+import {
+  fetchEmergencyContacts,
+  formatEmergencySMS,
+} from './notifications';
+import { Linking, Platform } from 'react-native';
+import * as SMS from 'expo-sms';
 
 export function buildGoogleMapsUrl(coords) {
   if (
@@ -11,6 +17,7 @@ export function buildGoogleMapsUrl(coords) {
   ) {
     return `https://maps.google.com/?q=${coords.latitude},${coords.longitude}`;
   }
+
   return null;
 }
 
@@ -28,6 +35,7 @@ export async function getBestLocation(existingLocation = null) {
 
   try {
     const permission = await Location.requestForegroundPermissionsAsync();
+
     if (permission.status !== 'granted') return null;
 
     const pos = await Location.getCurrentPositionAsync({
@@ -41,6 +49,51 @@ export async function getBestLocation(existingLocation = null) {
   } catch (_) {
     return null;
   }
+}
+
+// Prepare contacts and message before the user confirms SOS.
+export async function prepareEmergencySMS(alertDetails) {
+  const contacts = await fetchEmergencyContacts();
+  const recipients = contacts.map((c) => c.phone.trim());
+
+  return {
+    recipients,
+    body: formatEmergencySMS(alertDetails),
+    recipientCount: recipients.length,
+  };
+}
+
+// Call this directly from a user tap.
+export function openPreparedEmergencySMS(prepared) {
+  if (!prepared || !prepared.recipients?.length) {
+    return Promise.resolve({
+      opened: false,
+      reason: 'NO_CONTACTS',
+      recipientCount: 0,
+    });
+  }
+
+  if (Platform.OS === 'web') {
+    const url =
+      `sms:${prepared.recipients.join(',')}` +
+      `?body=${encodeURIComponent(prepared.body)}`;
+
+    return Linking.openURL(url).then(() => ({
+      opened: true,
+      sent: false,
+      reason: 'SMS_COMPOSER_OPENED',
+      recipientCount: prepared.recipientCount,
+    }));
+  }
+
+  return SMS.sendSMSAsync(prepared.recipients, prepared.body).then(
+    ({ result }) => ({
+      opened: result !== 'unknown',
+      sent: false,
+      result,
+      recipientCount: prepared.recipientCount,
+    })
+  );
 }
 
 export async function createSOSEvent({
@@ -85,7 +138,6 @@ export async function createSOSEvent({
 
   let escalationResult = { started: false };
 
-  // Keep existing escalation for manual SOS only.
   if (eventId && !shouldAutoSend) {
     try {
       const data = await startEventEscalation(eventId);
@@ -104,15 +156,6 @@ export async function createSOSEvent({
     mapsUrl,
     event: eventResponse,
     escalation: escalationResult,
-    notification: {
-      sent: false,
-      opened: false,
-      mode: 'MANUAL_COMPOSER',
-      reason: shouldAutoSend
-        ? 'WAITING_FOR_USER_TO_OPEN_SMS'
-        : 'EXISTING_MANUAL_FLOW',
-      recipientCount: 0,
-    },
     smsDetails: {
       triggerType,
       message,
