@@ -46,10 +46,10 @@ export default function LoginScreen({ navigation }) {
 }
 const styles = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: 'center', padding: 22, backgroundColor: colors.pale },
-  logo: { fontSize: 38, fontWeight: '800', color: colors.navy, textAlign: 'center' },
-  tag: { textAlign: 'center', color: colors.muted, marginBottom: 25 },
-  card: { backgroundColor: colors.white, padding: 20, borderRadius: 20, elevation: 2 },
-  heading: { fontSize: 22, color: colors.navy, fontWeight: '700', marginBottom: 18 },
+  logo: { fontSize: 40, fontWeight: '800', color: colors.navy, textAlign: 'center', letterSpacing: 0.5 },
+  tag: { textAlign: 'center', color: colors.muted, marginBottom: 25, fontSize: 13 },
+  card: { backgroundColor: colors.white, padding: 22, borderRadius: 20, elevation: 3, borderWidth: 1, borderColor: colors.border },
+  heading: { fontSize: 23, color: colors.navy, fontWeight: '700', marginBottom: 18 },
   switch: { textAlign: 'center', color: colors.blue, marginTop: 14, fontWeight: '600' },
   note: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 22, lineHeight: 18 }
 });
