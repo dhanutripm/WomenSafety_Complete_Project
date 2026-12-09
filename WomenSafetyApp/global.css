@@ -1,0 +1,28 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+
+:root {
+  color-scheme: light;
+  font-family: 'Poppins', sans-serif;
+  background: #F8F5ED;
+}
+
+html, body, #root {
+  min-height: 100%;
+  margin: 0;
+  background: #F8F5ED;
+  font-family: 'Poppins', sans-serif !important;
+}
+
+* {
+  font-family: 'Poppins', sans-serif !important;
+  box-sizing: border-box;
+}
+
+input, textarea, button {
+  font-family: 'Poppins', sans-serif !important;
+}
+
+::selection {
+  background: #E8D9B5;
+  color: #171717;
+}
