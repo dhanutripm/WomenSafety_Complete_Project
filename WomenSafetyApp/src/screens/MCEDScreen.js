@@ -121,7 +121,7 @@ export default function MCEDScreen() {
         <Button
           title="Enable Motion Sensors"
           onPress={requestSensorPermission}
-          color="#2563EB"
+          color="#C59D35"
         />
       </View>
 
@@ -163,7 +163,7 @@ export default function MCEDScreen() {
             }
             onPress={handleSendSMS}
             disabled={smsOpening}
-            color="#DC2626"
+            color="#D94B55"
           />
         </View>
       )}
@@ -182,17 +182,17 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 20,
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8F5ED',
   },
   title: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#172554',
+    color: '#171717',
     marginBottom: 12,
   },
   description: {
     fontSize: 15,
-    color: '#475569',
+    color: '#756D5C',
     lineHeight: 22,
     marginBottom: 24,
   },
@@ -210,17 +210,17 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#1E293B',
+    color: '#292929',
   },
   statusBox: {
     padding: 16,
     borderRadius: 10,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#E8D9B5',
   },
   statusTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#1E3A8A',
+    color: '#A88742',
     marginBottom: 8,
   },
   status: {
@@ -232,23 +232,23 @@ const styles = StyleSheet.create({
     padding: 16,
     marginTop: 18,
     borderRadius: 10,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#FCEBED',
   },
   smsTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#991B1B',
+    color: '#D94B55',
     marginBottom: 8,
   },
   smsDescription: {
     fontSize: 14,
-    color: '#7F1D1D',
+    color: '#756D5C',
     lineHeight: 21,
     marginBottom: 14,
   },
   note: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#756D5C',
     marginTop: 18,
     lineHeight: 18,
   },
