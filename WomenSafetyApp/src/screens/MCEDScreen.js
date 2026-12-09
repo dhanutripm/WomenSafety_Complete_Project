@@ -1,79 +1,40 @@
-
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  Switch,
-  StyleSheet,
-  Button,
-  Platform,
-  Alert,
-} from 'react-native';
-
+import { View, Text, Switch, StyleSheet, Platform } from 'react-native';
+import Button from '../components/Button';
+import { colors } from '../theme';
 import { useAutoEmergencySensors } from '../services/useAutoEmergencySensors';
-
-import {
-  triggerAutomaticSOS,
-  prepareEmergencySMS,
-  openPreparedEmergencySMS,
-} from '../services/emergencyResponse';
+import { triggerAutomaticSOS, prepareEmergencySMS, openPreparedEmergencySMS } from '../services/emergencyResponse';
 
 export default function MCEDScreen() {
   const [autoMonitoring, setAutoMonitoring] = useState(true);
-  const [statusText, setStatusText] = useState(
-    'Enable motion sensors to start automatic monitoring.'
-  );
+  const [statusText, setStatusText] = useState('Tap Enable Motion Sensors to start MCED.');
   const [preparedSMS, setPreparedSMS] = useState(null);
   const [smsOpening, setSmsOpening] = useState(false);
 
   const handleSendSMS = async () => {
     if (!preparedSMS || smsOpening) return;
-
     try {
       setSmsOpening(true);
       setStatusText('Opening emergency SMS composer...');
-
       const result = await openPreparedEmergencySMS(preparedSMS);
-
-      if (result.opened) {
-        setStatusText(
-          `SMS composer opened for ${result.recipientCount} contact(s). Review the message and tap Send.`
-        );
-      } else {
-        setStatusText(
-          `Could not open SMS composer: ${result.reason || 'Unknown error'}`
-        );
-      }
+      setStatusText(result.opened
+        ? `SMS composer opened for ${result.recipientCount} contact(s). Review the message and tap Send.`
+        : `Could not open SMS composer: ${result.reason || 'Unknown error'}`);
     } catch (error) {
-      setStatusText(
-        `SMS Error: ${error?.message || String(error)}`
-      );
-    } finally {
-      setSmsOpening(false);
-    }
+      setStatusText(`SMS Error: ${error?.message || String(error)}`);
+    } finally { setSmsOpening(false); }
   };
 
   const { requestSensorPermission } = useAutoEmergencySensors({
     enabled: autoMonitoring,
-
     onStatusChange: setStatusText,
-
-    onEmergencyDetected: async ({
-      latitude,
-      longitude,
-      magnitude,
-      gyro,
-    }) => {
+    onEmergencyDetected: async ({ latitude, longitude, magnitude, gyro }) => {
       try {
         setPreparedSMS(null);
-
         setStatusText('Possible emergency detected. Recording SOS...');
-
         const res = await triggerAutomaticSOS({
-          latitude,
-          longitude,
-          message:
-            'EMERGENCY ALERT! Sudden motion/impact followed by stillness detected.',
+          latitude, longitude,
+          message: 'EMERGENCY ALERT! Sudden motion/impact followed by stillness detected.',
           activity: 'MOTION_IMPACT_STILLNESS',
           riskScore: 0.95,
           reasons: [
@@ -82,174 +43,93 @@ export default function MCEDScreen() {
             'Followed by stillness',
           ],
         });
-
         const prepared = await prepareEmergencySMS(res.smsDetails);
-
         setPreparedSMS(prepared);
-
-        setStatusText(
-          `Automatic SOS event recorded. Event ID: ${
-            res?.eventId || 'Recorded'
-          }. Emergency SMS is ready.`
-        );
-
-        if (prepared.recipientCount === 0) {
-          setStatusText(
-            'SOS recorded, but no emergency contacts were found. Please add emergency contacts.'
-          );
-        }
+        setStatusText(prepared.recipientCount === 0
+          ? 'SOS recorded, but no emergency contacts were found. Please add emergency contacts.'
+          : `Automatic SOS event recorded. Event ID: ${res?.eventId || 'Recorded'}. Emergency SMS is ready.`);
       } catch (error) {
-        setStatusText(
-          `SOS Error: ${error?.message || String(error)}`
-        );
+        setStatusText(`SOS Error: ${error?.message || String(error)}`);
       }
     },
   });
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>
-        Automatic Motion & Fall Detection
-      </Text>
+    <View style={styles.page}>
+      <Text style={styles.eyebrow}>SAFEHER</Text>
+      <Text style={styles.title}>Automatic Motion &amp; Fall Detection</Text>
+      <Text style={styles.description}>SafeHer uses your phone's motion sensors to look for a possible impact followed by stillness.</Text>
 
-      <Text style={styles.description}>
-        SafeHer uses your phone's motion sensors to look for a possible
-        impact followed by stillness.
-      </Text>
-
-      <View style={styles.permissionBox}>
-        <Button
-          title="Enable Motion Sensors"
-          onPress={requestSensorPermission}
-          color="#C59D35"
-        />
+      <View style={styles.infoCard}>
+        <Text style={styles.sparkle}>✦</Text>
+        <Text style={styles.infoTitle}>Multisensor Contextual Emergency Detection</Text>
+        <Text style={styles.infoText}>MCED monitors motion patterns to identify possible emergency situations and help initiate an SOS response.</Text>
       </View>
 
-      <View style={styles.row}>
-        <Text style={styles.label}>Auto-Monitoring</Text>
+      <Button title="Enable Motion Sensors" onPress={requestSensorPermission} />
+
+      <View style={styles.monitorCard}>
+        <View style={styles.monitorCopy}>
+          <Text style={styles.monitorTitle}>Automatic Monitoring</Text>
+          <Text style={styles.monitorHint}>Turn motion monitoring on or off</Text>
+        </View>
         <Switch
           value={autoMonitoring}
           onValueChange={setAutoMonitoring}
+          trackColor={{ false: '#D8D2C5', true: colors.gold }}
+          thumbColor={autoMonitoring ? '#009D91' : '#F5F5F5'}
         />
       </View>
 
-      <View style={styles.statusBox}>
-        <Text style={styles.statusTitle}>
-          Monitoring status
-        </Text>
-
-        <Text style={styles.status}>
-          {statusText}
-        </Text>
+      <View style={styles.statusCard}>
+        <View style={styles.statusHeading}>
+          <View style={styles.statusDot} />
+          <Text style={styles.statusTitle}>Monitoring Status</Text>
+        </View>
+        <Text style={styles.status}>{statusText}</Text>
+        {preparedSMS && preparedSMS.recipientCount > 0 && (
+          <View style={styles.smsArea}>
+            <Text style={styles.smsTitle}>Emergency SMS ready</Text>
+            <Text style={styles.smsText}>Your SOS event and location have been recorded. Tap below to open your messaging app with your emergency contacts and alert message.</Text>
+            <Button title={smsOpening ? 'Opening SMS...' : 'Send Emergency SMS'} onPress={handleSendSMS} disabled={smsOpening} danger />
+          </View>
+        )}
       </View>
 
-      {preparedSMS && preparedSMS.recipientCount > 0 && (
-        <View style={styles.smsBox}>
-          <Text style={styles.smsTitle}>
-            Emergency SMS ready
-          </Text>
-
-          <Text style={styles.smsDescription}>
-            Your SOS event and location have been recorded. Tap below
-            to open your messaging app with your emergency contacts
-            and alert message.
-          </Text>
-
-          <Button
-            title={
-              smsOpening
-                ? 'Opening SMS...'
-                : 'Send Emergency SMS'
-            }
-            onPress={handleSendSMS}
-            disabled={smsOpening}
-            color="#D94B55"
-          />
-        </View>
-      )}
-
-      <Text style={styles.note}>
-        {Platform.OS === 'web'
-          ? 'Keep this page open while monitoring. Android Chrome may require you to tap Send Emergency SMS before opening the messaging app.'
-          : 'Keep the app open while monitoring. Review the SMS and tap Send to notify your contacts.'}
-      </Text>
+      <View style={styles.note}>
+        <Text style={styles.noteTitle}>Important</Text>
+        <Text style={styles.noteText}>
+          {Platform.OS === 'web'
+            ? 'Keep this page open while monitoring. Android Chrome may require you to tap Send Emergency SMS before opening the messaging app.'
+            : 'Keep the app open while monitoring. Review the SMS and tap Send to notify your contacts.'}
+        </Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    justifyContent: 'center',
-    backgroundColor: '#F8F5ED',
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#171717',
-    marginBottom: 12,
-  },
-  description: {
-    fontSize: 15,
-    color: '#756D5C',
-    lineHeight: 22,
-    marginBottom: 24,
-  },
-  permissionBox: {
-    marginBottom: 24,
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#292929',
-  },
-  statusBox: {
-    padding: 16,
-    borderRadius: 10,
-    backgroundColor: '#E8D9B5',
-  },
-  statusTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#A88742',
-    marginBottom: 8,
-  },
-  status: {
-    fontSize: 14,
-    color: '#1E293B',
-    lineHeight: 21,
-  },
-  smsBox: {
-    padding: 16,
-    marginTop: 18,
-    borderRadius: 10,
-    backgroundColor: '#FCEBED',
-  },
-  smsTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#D94B55',
-    marginBottom: 8,
-  },
-  smsDescription: {
-    fontSize: 14,
-    color: '#756D5C',
-    lineHeight: 21,
-    marginBottom: 14,
-  },
-  note: {
-    fontSize: 12,
-    color: '#756D5C',
-    marginTop: 18,
-    lineHeight: 18,
-  },
+  page: { flex: 1, width: '100%', padding: 22, backgroundColor: colors.pale },
+  eyebrow: { color: colors.mutedGold, fontSize: 11, fontWeight: '800', letterSpacing: 3, marginBottom: 10 },
+  title: { fontSize: 24, fontWeight: '800', color: colors.navy, marginBottom: 10 },
+  description: { fontSize: 13, color: colors.muted, lineHeight: 21, marginBottom: 22 },
+  infoCard: { backgroundColor: colors.navy, borderWidth: 1, borderColor: colors.gold, borderRadius: 20, padding: 20, marginBottom: 18 },
+  sparkle: { color: '#E7C45C', fontSize: 26, marginBottom: 8 },
+  infoTitle: { color: colors.lavender, fontWeight: '800', fontSize: 15, marginBottom: 9 },
+  infoText: { color: colors.pale, fontSize: 12, lineHeight: 20 },
+  monitorCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 18, marginTop: 2, marginBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  monitorCopy: { flex: 1 },
+  monitorTitle: { color: colors.navy, fontSize: 15, fontWeight: '800' },
+  monitorHint: { color: colors.muted, fontSize: 11, marginTop: 5 },
+  statusCard: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 18, marginBottom: 18 },
+  statusHeading: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  statusDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.green, marginRight: 10 },
+  statusTitle: { color: colors.navy, fontSize: 14, fontWeight: '800' },
+  status: { color: colors.muted, fontSize: 13, lineHeight: 21 },
+  note: { backgroundColor: colors.lavender, borderRadius: 14, padding: 16 },
+  noteTitle: { color: colors.navy, fontSize: 12, fontWeight: '800', marginBottom: 6 },
+  noteText: { color: '#62563D', fontSize: 11, lineHeight: 18 },
+  smsArea: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.border },
+  smsTitle: { color: colors.red, fontWeight: '800', fontSize: 14, marginBottom: 6 },
+  smsText: { color: colors.muted, fontSize: 12, lineHeight: 19, marginBottom: 8 },
 });
