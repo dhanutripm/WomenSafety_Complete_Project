@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Alert, Linking } from 'react-native';
 import Button from '../components/Button';
 import CountdownModal from '../components/CountdownModal';
 import { colors } from '../theme';
@@ -65,6 +65,15 @@ export default function HomeScreen({ navigation }) {
     } finally { setBusy(false); setPreparedSMS(null); }
   }
 
+  async function openNearbyPoliceStations() {
+    const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=police+stations+near+me';
+    try {
+      await Linking.openURL(mapsUrl);
+    } catch (error) {
+      Alert.alert('Unable to open Google Maps', 'Please check that a browser or Google Maps is available on your device.');
+    }
+  }
+
   async function signOut() {
     await logout();
     navigation.replace('Login');
@@ -124,8 +133,10 @@ export default function HomeScreen({ navigation }) {
       </View>
 
       <View style={styles.tile}>
-        <Text style={styles.tileTitle}>Nearby Help</Text>
-        <Text style={styles.tileText}>Use your phone's map application or local emergency services to find immediate assistance.</Text>
+        <View style={styles.tileTop}><Text style={styles.tileIcon}>⌖</Text><Text style={styles.tileNumber}>04</Text></View>
+        <Text style={styles.tileTitle}>Nearby Police Stations</Text>
+        <Text style={styles.tileText}>Find police stations around your current location using Google Maps.</Text>
+        <Button title="Find nearby police stations" outline onPress={openNearbyPoliceStations} />
       </View>
       <Button title="Log out" outline onPress={signOut} />
       <CountdownModal
