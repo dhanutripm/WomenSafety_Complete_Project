@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "SafeHer",
@@ -7,6 +8,7 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.safeher.womensafety",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
@@ -19,7 +21,9 @@
       }
     },
     "plugins": [
-      "expo-status-bar"
+      "expo-status-bar",
+      "@react-native-firebase/app",
+      "@react-native-firebase/messaging"
     ]
   }
 }

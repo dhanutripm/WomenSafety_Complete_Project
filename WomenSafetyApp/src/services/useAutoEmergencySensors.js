@@ -1,17 +1,19 @@
-import { useEffect, useRef } from 'react';
-import { Accelerometer, Gyroscope } from 'expo-sensors';
-import * as Location from 'expo-location';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const IMPACT_G_THRESHOLD = 1.35;
 const GYRO_RAD_THRESHOLD = 1.2;
 const ROTATION_MEMORY_MS = 1000;
 const STILLNESS_WINDOW_MS = 2000;
+const GRAVITY = 9.80665;
 
 export function useAutoEmergencySensors({
   enabled = true,
   onEmergencyDetected,
   onStatusChange,
 }) {
+  const [permissionGranted, setPermissionGranted] = useState(false);
+
   const lastHighGyroAt = useRef(0);
   const peakGyro = useRef(0);
   const peakAccel = useRef(0);
@@ -19,6 +21,7 @@ export function useAutoEmergencySensors({
   const cooldownUntil = useRef(0);
   const lastUiTick = useRef(0);
   const latestGyroVal = useRef(0);
+  const gyroSupported = useRef(false);
   const callbackRef = useRef(onEmergencyDetected);
   const statusRef = useRef(onStatusChange);
 
@@ -27,121 +30,199 @@ export function useAutoEmergencySensors({
     statusRef.current = onStatusChange;
   }, [onEmergencyDetected, onStatusChange]);
 
+  // Call this function from a button press.
+  // iPhones require motion permission to be requested from a user gesture.
+  const requestSensorPermission = useCallback(async () => {
+    try {
+      if (typeof window === 'undefined' || !window.DeviceMotionEvent) {
+        statusRef.current?.(
+          'Motion sensors are not supported by this browser. Try Chrome on your phone.'
+        );
+        return;
+      }
+
+      const MotionEvent = window.DeviceMotionEvent;
+
+      if (typeof MotionEvent.requestPermission === 'function') {
+        const permission = await MotionEvent.requestPermission();
+
+        if (permission !== 'granted') {
+          statusRef.current?.('Motion sensor permission was not granted.');
+          return;
+        }
+      }
+
+      setPermissionGranted(true);
+      statusRef.current?.('Motion permission granted. Starting mobile sensor monitoring...');
+    } catch (error) {
+      statusRef.current?.(
+        `Could not enable motion sensors: ${error?.message || String(error)}`
+      );
+    }
+  }, []);
+
   useEffect(() => {
     if (!enabled) {
-      statusRef.current?.('Auto-monitoring paused');
+      statusRef.current?.('Auto-monitoring paused.');
       return;
     }
 
+    if (!permissionGranted) {
+      statusRef.current?.('Tap Enable Motion Sensors to start MCED.');
+      return;
+    }
+
+    if (typeof window === 'undefined') return;
+
     let isMounted = true;
-    let accelSub = null;
-    let gyroSub = null;
+    let hasReceivedMotion = false;
 
-    async function startSensors() {
-      try {
-        statusRef.current?.('Checking device sensors...');
+    const handleMotion = async (event) => {
+      if (!isMounted) return;
 
-        const accelAvail = await Accelerometer.isAvailableAsync();
-        const gyroAvail = await Gyroscope.isAvailableAsync();
+      const acceleration = event.accelerationIncludingGravity;
 
-        if (!accelAvail) {
-          statusRef.current?.('ERROR: Accelerometer unavailable on this device');
+      if (
+        !acceleration ||
+        acceleration.x == null ||
+        acceleration.y == null ||
+        acceleration.z == null
+      ) {
+        return;
+      }
+
+      hasReceivedMotion = true;
+
+      const now = Date.now();
+      if (now < cooldownUntil.current) return;
+
+      // Browser motion values are in m/s². Convert to g.
+      const x = acceleration.x / GRAVITY;
+      const y = acceleration.y / GRAVITY;
+      const z = acceleration.z / GRAVITY;
+      const magnitude = Math.sqrt(x * x + y * y + z * z);
+
+      const rotation = event.rotationRate;
+
+      if (
+        rotation &&
+        rotation.alpha != null &&
+        rotation.beta != null &&
+        rotation.gamma != null
+      ) {
+        // Browser rotation values are degrees/second. Convert to radians/second.
+        const toRadians = Math.PI / 180;
+        const gyro = Math.sqrt(
+          rotation.alpha ** 2 +
+            rotation.beta ** 2 +
+            rotation.gamma ** 2
+        ) * toRadians;
+
+        gyroSupported.current = true;
+        latestGyroVal.current = gyro;
+
+        if (gyro > GYRO_RAD_THRESHOLD) {
+          lastHighGyroAt.current = now;
+          peakGyro.current = Math.max(peakGyro.current, gyro);
+        }
+      }
+
+      if (lastSpikeAt.current === 0 && now - lastUiTick.current > 500) {
+        lastUiTick.current = now;
+        statusRef.current?.(
+          `Monitoring | Accel: ${magnitude.toFixed(2)}g | Gyro: ${latestGyroVal.current.toFixed(2)} rad/s`
+        );
+      }
+
+      const hadRecentRotation =
+        !gyroSupported.current ||
+        now - lastHighGyroAt.current <= ROTATION_MEMORY_MS;
+
+      if (
+        magnitude > IMPACT_G_THRESHOLD &&
+        hadRecentRotation &&
+        lastSpikeAt.current === 0
+      ) {
+        lastSpikeAt.current = now;
+        peakAccel.current = magnitude;
+        statusRef.current?.(
+          `Possible impact detected (${magnitude.toFixed(2)}g). Checking for stillness...`
+        );
+        return;
+      }
+
+      if (
+        lastSpikeAt.current > 0 &&
+        now - lastSpikeAt.current >= STILLNESS_WINDOW_MS
+      ) {
+        const isStill = Math.abs(magnitude - 1.0) < 0.35;
+        const recordedAccel = peakAccel.current;
+        const recordedGyro = peakGyro.current;
+
+        lastSpikeAt.current = 0;
+        peakAccel.current = 0;
+        peakGyro.current = 0;
+
+        if (!isStill) {
+          statusRef.current?.('Movement continues. Impact check reset.');
           return;
         }
 
-        Accelerometer.setUpdateInterval(100);
-        if (gyroAvail) {
-          Gyroscope.setUpdateInterval(100);
-          gyroSub = Gyroscope.addListener(({ x, y, z }) => {
-            const g = Math.sqrt(x * x + y * y + z * z);
-            latestGyroVal.current = g;
-            if (g > GYRO_RAD_THRESHOLD) {
-              lastHighGyroAt.current = Date.now();
-              peakGyro.current = Math.max(peakGyro.current, g);
-            }
-          });
+        cooldownUntil.current = now + 20000;
+        statusRef.current?.('Stillness detected. Getting GPS location...');
+
+        let latitude = null;
+        let longitude = null;
+        let mapsUrl = null;
+
+        try {
+          if ('geolocation' in navigator) {
+            const position = await new Promise((resolve, reject) => {
+              navigator.geolocation.getCurrentPosition(resolve, reject, {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 0,
+              });
+            });
+
+            latitude = position.coords.latitude;
+            longitude = position.coords.longitude;
+            mapsUrl = `https://maps.google.com/?q=${latitude},${longitude}`;
+          }
+        } catch (_) {
+          // Continue the emergency callback even if GPS is unavailable.
         }
 
-        accelSub = Accelerometer.addListener(async ({ x, y, z }) => {
-          const now = Date.now();
-          if (!isMounted || now < cooldownUntil.current) return;
-
-          const magnitude = Math.sqrt(x * x + y * y + z * z);
-
-          if (lastSpikeAt.current === 0 && now - lastUiTick.current > 500) {
-            lastUiTick.current = now;
-            statusRef.current?.(
-              `Live Accel: ${magnitude.toFixed(2)}g | Gyro: ${latestGyroVal.current.toFixed(2)}`
-            );
-          }
-
-          const hadRecentRotation =
-            !gyroAvail || now - lastHighGyroAt.current <= ROTATION_MEMORY_MS;
-
-          if (magnitude > IMPACT_G_THRESHOLD && hadRecentRotation && lastSpikeAt.current === 0) {
-            lastSpikeAt.current = now;
-            peakAccel.current = magnitude;
-            statusRef.current?.(
-              `Impact detected (${magnitude.toFixed(2)}g)! Hold still for 2s...`
-            );
-            return;
-          }
-
-          if (lastSpikeAt.current > 0 && now - lastSpikeAt.current >= STILLNESS_WINDOW_MS) {
-            const isStill = Math.abs(magnitude - 1.0) < 0.35;
-            const recordedAccel = peakAccel.current;
-            const recordedGyro = peakGyro.current;
-
-            lastSpikeAt.current = 0;
-            peakAccel.current = 0;
-            peakGyro.current = 0;
-
-            if (!isStill) {
-              statusRef.current?.(`Still moving (${magnitude.toFixed(2)}g) — reset.`);
-              return;
-            }
-
-            cooldownUntil.current = now + 20000;
-            statusRef.current?.('Stillness confirmed! Fetching GPS & triggering SOS...');
-
-            let latitude = null;
-            let longitude = null;
-            let mapsUrl = null;
-
-            try {
-              const perm = await Location.requestForegroundPermissionsAsync();
-              if (perm.status === 'granted') {
-                const pos = await Location.getCurrentPositionAsync({
-                  accuracy: Location.Accuracy.Balanced,
-                });
-                latitude = pos.coords.latitude;
-                longitude = pos.coords.longitude;
-                mapsUrl = `https://maps.google.com/?q=${latitude},${longitude}`;
-              }
-            } catch (_) {}
-
-            if (isMounted && typeof callbackRef.current === 'function') {
-              await callbackRef.current({
-                latitude,
-                longitude,
-                mapsUrl,
-                magnitude: recordedAccel,
-                gyro: recordedGyro,
-              });
-            }
-          }
-        });
-      } catch (err) {
-        statusRef.current?.(`Sensor startup error: ${err?.message || String(err)}`);
+        if (isMounted && typeof callbackRef.current === 'function') {
+          await callbackRef.current({
+            latitude,
+            longitude,
+            mapsUrl,
+            magnitude: recordedAccel,
+            gyro: recordedGyro,
+          });
+        }
       }
-    }
+    };
 
-    startSensors();
+    window.addEventListener('devicemotion', handleMotion);
+
+    statusRef.current?.('Waiting for mobile motion sensor readings...');
+
+    const supportCheck = setTimeout(() => {
+      if (isMounted && !hasReceivedMotion) {
+        statusRef.current?.(
+          'No motion readings received. Check browser permissions and try on your phone.'
+        );
+      }
+    }, 5000);
 
     return () => {
       isMounted = false;
-      if (accelSub) accelSub.remove();
-      if (gyroSub) gyroSub.remove();
+      clearTimeout(supportCheck);
+      window.removeEventListener('devicemotion', handleMotion);
     };
-  }, [enabled]);
+  }, [enabled, permissionGranted]);
+
+  return { requestSensorPermission };
 }

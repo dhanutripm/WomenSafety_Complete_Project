@@ -11,3 +11,8 @@ web-build/
 *.orig.*
 *.log
 .DS_Store
+
+# SafeHer local development files
+WomenSafetyApp/android/
+WomenSafetyApp/google-services.json
+*.pem
