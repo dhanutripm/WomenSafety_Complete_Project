@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, Switch, StyleSheet, Platform } from 'react-native';
+import { View, Text, Switch, StyleSheet, Platform, ScrollView } from 'react-native';
 import Button from '../components/Button';
 import { colors } from '../theme';
 import { useAutoEmergencySensors } from '../services/useAutoEmergencySensors';
@@ -56,6 +56,12 @@ export default function MCEDScreen() {
 
   return (
     <View style={styles.page}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={true}
+        keyboardShouldPersistTaps="handled"
+      >
       <Text style={styles.eyebrow}>SAFEHER</Text>
       <Text style={styles.title}>Automatic Motion &amp; Fall Detection</Text>
       <Text style={styles.description}>SafeHer uses your phone's motion sensors to look for a possible impact followed by stillness.</Text>
@@ -90,8 +96,7 @@ export default function MCEDScreen() {
         {preparedSMS && preparedSMS.recipientCount > 0 && (
           <View style={styles.smsArea}>
             <Text style={styles.smsTitle}>Emergency SMS ready</Text>
-            <Text style={styles.smsText}>Your SOS event and location have been recorded. Tap below to open your messaging app with your emergency contacts and alert message.</Text>
-            <Button title={smsOpening ? 'Opening SMS...' : 'Send Emergency SMS'} onPress={handleSendSMS} disabled={smsOpening} danger />
+            <Text style={styles.smsText}>Your SOS event and location have been recorded. Use the Send Emergency SMS button at the bottom of the screen.</Text>
           </View>
         )}
       </View>
@@ -104,12 +109,26 @@ export default function MCEDScreen() {
             : 'Keep the app open while monitoring. Review the SMS and tap Send to notify your contacts.'}
         </Text>
       </View>
+      </ScrollView>
+      {preparedSMS && preparedSMS.recipientCount > 0 && (
+        <View style={styles.stickySmsBar}>
+          <Text style={styles.stickySmsHint}>Emergency alert ready to send</Text>
+          <Button
+            title={smsOpening ? 'Opening SMS...' : 'Send Emergency SMS'}
+            onPress={handleSendSMS}
+            disabled={smsOpening}
+            danger
+          />
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, width: '100%', padding: 22, backgroundColor: colors.pale },
+  page: { flex: 1, width: '100%', backgroundColor: colors.pale },
+  scroll: { flex: 1, width: '100%' },
+  scrollContent: { padding: 22, paddingBottom: 36, flexGrow: 1 },
   eyebrow: { color: colors.mutedGold, fontSize: 11, fontWeight: '800', letterSpacing: 3, marginBottom: 10 },
   title: { fontSize: 24, fontWeight: '800', color: colors.navy, marginBottom: 10 },
   description: { fontSize: 13, color: colors.muted, lineHeight: 21, marginBottom: 22 },
@@ -132,4 +151,25 @@ const styles = StyleSheet.create({
   smsArea: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.border },
   smsTitle: { color: colors.red, fontWeight: '800', fontSize: 14, marginBottom: 6 },
   smsText: { color: colors.muted, fontSize: 12, lineHeight: 19, marginBottom: 8 },
+  stickySmsBar: {
+    width: '100%',
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === 'web' ? 12 : 18,
+    backgroundColor: colors.pale,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    elevation: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+  },
+  stickySmsHint: {
+    color: colors.navy,
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 7,
+  },
 });
