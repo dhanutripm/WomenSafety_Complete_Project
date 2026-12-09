@@ -19,9 +19,9 @@ export default function App() {
         <Stack.Navigator
           initialRouteName="Login"
           screenOptions={{
-            headerStyle: { backgroundColor: colors.pale },
-            headerTintColor: colors.navy,
-            headerTitleStyle: { fontWeight: '700' },
+            headerStyle: { backgroundColor: colors.navy },
+            headerTintColor: colors.gold,
+            headerTitleStyle: { fontWeight: '700', fontFamily: 'Poppins' },
             contentStyle: { backgroundColor: colors.pale },
           }}
         >
@@ -29,7 +29,7 @@ export default function App() {
           <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'SafeHer' }} />
           <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Dashboard' }} />
           <Stack.Screen name="Contacts" component={ContactsScreen} options={{ title: 'Emergency contacts' }} />
-          <Stack.Screen name="MCED" component={MCEDScreen} options={{ title: 'MCED' }} />
+          <Stack.Screen name="MCED" component={MCEDScreen} options={{ title: 'MCED Monitoring' }} />
         </Stack.Navigator>
       </NavigationContainer>
     </>
