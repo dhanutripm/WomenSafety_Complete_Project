@@ -1,5 +1,15 @@
 export const colors = {
-  navy: '#24324A', blue: '#567C9F', pale: '#EEF4F8',
-  lavender: '#E9E8F5', white: '#FFFFFF', text: '#263238',
-  muted: '#718096', red: '#D94B55', border: '#DCE5EC', green: '#39866A'
+  navy: '#171717',
+  blue: '#C59D35',
+  gold: '#C59D35',
+  mutedGold: '#A88742',
+  pale: '#F8F5ED',
+  lavender: '#E8D9B5',
+  white: '#FFFFFF',
+  text: '#292929',
+  muted: '#756D5C',
+  red: '#D94B55',
+  border: '#E7DFC9',
+  green: '#4F8067',
+  charcoal: '#292929',
 };
